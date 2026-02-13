@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+<title>Liar's Face 🎭</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Outfit:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #f5efe6; --bg2: #ebe3d6;
+    --card: rgba(255,255,255,0.65); --card-border: rgba(192,122,90,0.12);
+    --accent: #c07a5a; --accent2: #a85d3e; --accent-light: #e8a87c; --accent-glow: rgba(192,122,90,0.2);
+    --text: #4a3228; --text-light: rgba(74,50,40,0.45); --text-xlight: rgba(74,50,40,0.2);
+    --correct: #6aaa64; --correct-bg: rgba(106,170,100,0.1);
+    --wrong: #c0392b; --wrong-bg: rgba(192,57,43,0.08);
+    --gold: #d4a03c;
+  }
+  html, body { width:100%; height:100%; overflow:hidden; background:var(--bg); font-family:'Outfit',sans-serif; color:var(--text); user-select:none; -webkit-user-select:none; }
+  #app { width:100%; height:100%; max-width:500px; margin:0 auto; display:flex; flex-direction:column; position:relative; overflow:hidden; background:linear-gradient(175deg,var(--bg) 0%,var(--bg2) 100%); }
+  #app::before { content:''; position:absolute; inset:0; pointer-events:none; z-index:0; background:radial-gradient(ellipse at 25% 15%,rgba(192,122,90,0.06),transparent 55%),radial-gradient(ellipse at 75% 85%,rgba(192,122,90,0.04),transparent 55%); }
+
+  /* HUD */
+  #hud { padding:16px 22px 6px; display:flex; justify-content:space-between; align-items:center; z-index:5; }
+  .hud-box { text-align:center; }
+  .hud-label { font-size:9px; letter-spacing:2.5px; text-transform:uppercase; color:var(--text-xlight); font-weight:500; }
+  .hud-score { font-family:'Caveat',cursive; font-size:38px; font-weight:700; color:var(--accent); line-height:1; transition:transform 0.12s; }
+  .hud-score.bump { transform:scale(1.2); }
+  .hud-streak { font-size:12px; color:var(--accent-light); min-height:18px; font-weight:500; }
+  .hud-round { font-family:'Caveat',cursive; font-size:24px; font-weight:700; color:var(--accent); }
+  .hud-lives { font-size:15px; letter-spacing:2px; margin-top:2px; }
+
+  /* TIMER */
+  #timer-container { padding:0 22px; z-index:5; }
+  #timer-track { width:100%; height:4px; background:rgba(192,122,90,0.08); border-radius:4px; overflow:hidden; }
+  #timer-fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent-light)); border-radius:4px; transition:width 0.1s linear; }
+  #timer-fill.urgent { background:linear-gradient(90deg,var(--wrong),var(--accent)); }
+
+  /* PROMPT */
+  #prompt-area { padding:18px 22px 8px; text-align:center; z-index:5; min-height:80px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .prompt-emotion { font-size:10px; letter-spacing:5px; text-transform:uppercase; color:var(--text-xlight); margin-bottom:4px; font-weight:500; }
+  .prompt-main { font-family:'Caveat',cursive; font-size:26px; font-weight:700; color:var(--text); }
+  .prompt-hint { font-size:12px; color:var(--text-light); margin-top:4px; font-weight:300; font-style:italic; }
+
+  /* FACE GRID */
+  #face-area { flex:1; display:flex; align-items:center; justify-content:center; z-index:5; padding:10px 22px 20px; }
+  #face-grid { display:grid; gap:12px; width:100%; max-width:320px; }
+  .grid-2x2 { grid-template-columns:1fr 1fr; }
+  .grid-2x3 { grid-template-columns:1fr 1fr 1fr; }
+
+  .face-card {
+    aspect-ratio:1; background:var(--card); border:1px solid var(--card-border);
+    border-radius:22px; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; position:relative; overflow:hidden;
+    transition:transform 0.12s, border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    box-shadow:0 2px 12px rgba(74,50,40,0.05), 0 1px 3px rgba(74,50,40,0.04);
+  }
+  .face-card:active { transform:scale(0.94); }
+  .face-card .face-emoji { font-size:52px; position:relative; z-index:2; }
+  .face-card .face-number { position:absolute; top:10px; left:12px; font-family:'Caveat',cursive; font-size:14px; color:var(--text-xlight); font-weight:600; z-index:5; }
+  .face-card .liar-badge { position:absolute; bottom:8px; font-size:9px; letter-spacing:3px; color:var(--accent); font-weight:700; opacity:0; transition:opacity 0.3s; z-index:5; }
+
+  /* Results */
+  .face-card.correct { border-color:var(--correct)!important; background:var(--correct-bg)!important; box-shadow:0 0 20px rgba(106,170,100,0.15)!important; animation:correctPop 0.4s ease-out; }
+  .face-card.wrong { border-color:var(--wrong)!important; background:var(--wrong-bg)!important; animation:wrongShake 0.4s ease-out; }
+  .face-card.reveal-liar { border-color:var(--gold)!important; background:rgba(212,160,60,0.08)!important; box-shadow:0 0 20px rgba(212,160,60,0.12)!important; }
+  .face-card.reveal-liar .liar-badge { opacity:1; }
+  @keyframes correctPop { 0%{transform:scale(1)}40%{transform:scale(1.06)}100%{transform:scale(1)} }
+  @keyframes wrongShake { 0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)} }
+
+  /* ═══════ HONEST IDLE ═══════ */
+  @keyframes honestIdle {
+    0%,100% { transform:translateY(0) scale(1); }
+    50% { transform:translateY(-2px) scale(1.01); }
+  }
+
+  /* ═══════ T1: MASK SLIP ═══════ */
+  .mask-true-face {
+    position:absolute; font-size:52px; z-index:1; opacity:0; pointer-events:none;
+  }
+  @keyframes maskSlipEmoji {
+    0%,62%,90%,100% { transform:translateY(0) rotate(0); opacity:1; }
+    70% { transform:translateY(var(--mask-drop,14px)) rotate(var(--mask-rot,6deg)); opacity:0.5; }
+    80% { transform:translateY(var(--mask-drop,14px)) rotate(var(--mask-rot,6deg)); opacity:0.35; }
+    86% { transform:translateY(2px) rotate(1deg); opacity:0.9; }
+  }
+  @keyframes maskTrueFace {
+    0%,65%,86%,100% { opacity:0; transform:translateY(-8px) scale(0.85); }
+    71% { opacity:var(--mask-reveal,0.8); transform:translateY(0) scale(1.02); }
+    79% { opacity:var(--mask-reveal,0.7); transform:translateY(0) scale(1); }
+  }
+
+  /* ═══════ T3: NERVOUS SWEATS ═══════ */
+  .sweat-drop {
+    position:absolute; z-index:4; opacity:0; pointer-events:none;
+    font-size:var(--sweat-size,14px);
+  }
+  @keyframes sweatDrip {
+    0%,50% { opacity:0; transform:translateY(-4px) scale(0.3); }
+    56% { opacity:var(--sweat-opacity,1); transform:translateY(0) scale(var(--sweat-scale,1)); }
+    78% { opacity:var(--sweat-opacity,0.8); transform:translateY(var(--sweat-travel,22px)) scale(calc(var(--sweat-scale,1)*0.5)); }
+    86%,100% { opacity:0; transform:translateY(calc(var(--sweat-travel,26px)*1.2)) scale(0.15); }
+  }
+  @keyframes sweatTwitch {
+    0%,45%,100% { transform:translateY(0) translateX(0); }
+    50% { transform:translateY(var(--twitch-y,-1.5px)) translateX(var(--twitch-x,1.5px)); }
+    60% { transform:translateY(0) translateX(calc(var(--twitch-x,1px)*-0.7)); }
+    70% { transform:translateY(calc(var(--twitch-y,-1px)*0.4)) translateX(0); }
+  }
+
+  /* ═══════ T8: DOUBLE VISION ═══════ */
+  .double-ghost {
+    position:absolute; font-size:52px; z-index:1; opacity:0; pointer-events:none;
+    filter:blur(var(--ghost-blur,2px));
+  }
+  @keyframes doubleGhost {
+    0%,58%,90%,100% { opacity:0; }
+    64% { opacity:var(--ghost-opacity,0.35); transform:translate(var(--ghost-x,6px),var(--ghost-y,4px)); }
+    70% { opacity:var(--ghost-opacity,0.3); transform:translate(calc(var(--ghost-x,6px)*1.3),calc(var(--ghost-y,4px)*1.2)); }
+    78% { opacity:calc(var(--ghost-opacity,0.3)*0.6); transform:translate(calc(var(--ghost-x,6px)*-0.8),calc(var(--ghost-y,4px)*-0.9)); }
+    84% { opacity:calc(var(--ghost-opacity,0.3)*0.3); transform:translate(calc(var(--ghost-x,6px)*-0.2),calc(var(--ghost-y,4px)*-0.3)); }
+  }
+  @keyframes doubleDrift {
+    0%,58%,90%,100% { transform:translate(0) scale(1); opacity:1; }
+    66% { transform:translate(calc(var(--main-drift-x,-3px)),calc(var(--main-drift-y,-2px))); opacity:0.85; }
+    74% { transform:translate(calc(var(--main-drift-x,-3px)*-0.6),calc(var(--main-drift-y,-2px)*0.8)); opacity:0.82; }
+    82% { transform:translate(0) scale(1); opacity:0.9; }
+  }
+
+  /* FEEDBACK */
+  #feedback { position:absolute; top:38%; left:50%; transform:translate(-50%,-50%); font-family:'Caveat',cursive; font-size:40px; font-weight:700; z-index:30; pointer-events:none; opacity:0; text-shadow:0 2px 8px rgba(255,255,255,0.8); }
+  #feedback.show { animation:feedbackAnim 0.9s ease-out forwards; }
+  @keyframes feedbackAnim { 0%{opacity:0;transform:translate(-50%,-50%) scale(0.5)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}100%{opacity:0;transform:translate(-50%,-50%) scale(1) translateY(-25px)} }
+
+  /* OVERLAYS */
+  .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:50; backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); background:rgba(245,239,230,0.9); transition:opacity 0.4s; padding:32px; }
+  .overlay.hidden { opacity:0; pointer-events:none; }
+  .ov-emoji-row { font-size:42px; letter-spacing:10px; margin-bottom:20px; animation:gentleFloat 3.5s ease-in-out infinite; }
+  @keyframes gentleFloat { 0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)} }
+  .ov-title { font-family:'Caveat',cursive; font-size:44px; font-weight:700; color:var(--text); margin-bottom:2px; }
+  .ov-subtitle { font-size:12px; letter-spacing:5px; text-transform:uppercase; color:var(--text-xlight); margin-bottom:28px; }
+  .ov-instructions { font-size:15px; color:var(--text-light); text-align:center; line-height:2; margin-bottom:32px; font-weight:300; }
+  .ov-instructions b { color:var(--accent); font-weight:600; }
+  .btn { padding:14px 50px; font-family:'Caveat',cursive; font-size:24px; font-weight:700; color:#fff; background:linear-gradient(135deg,var(--accent),var(--accent2)); border:none; border-radius:50px; cursor:pointer; letter-spacing:1px; box-shadow:0 4px 20px var(--accent-glow),0 2px 6px rgba(74,50,40,0.1); transition:transform 0.15s; }
+  .btn:active { transform:scale(0.95); }
+
+  /* Game Over */
+  .go-score { font-family:'Caveat',cursive; font-size:64px; font-weight:700; color:var(--accent); line-height:1; margin-bottom:2px; }
+  .go-label { font-size:11px; letter-spacing:3px; color:var(--text-xlight); text-transform:uppercase; margin-bottom:18px; }
+  .go-stats { display:flex; gap:28px; margin-bottom:8px; }
+  .go-stat { text-align:center; }
+  .go-stat-val { font-family:'Caveat',cursive; font-size:26px; font-weight:700; color:var(--accent); }
+  .go-stat-label { font-size:9px; letter-spacing:2px; color:var(--text-xlight); text-transform:uppercase; }
+  .go-profile { margin:16px 0 20px; text-align:center; padding:14px 24px; background:rgba(255,255,255,0.5); border:1px solid var(--card-border); border-radius:18px; }
+  .go-profile-label { font-size:9px; letter-spacing:3px; color:var(--text-xlight); text-transform:uppercase; margin-bottom:4px; }
+  .go-profile-title { font-family:'Caveat',cursive; font-size:24px; font-weight:700; color:var(--accent2); }
+  .go-profile-desc { font-size:12px; color:var(--text-light); margin-top:4px; line-height:1.5; font-weight:300; }
+  .go-best { font-size:13px; color:var(--correct); font-weight:500; margin-bottom:18px; }
+  .go-new-best { color:var(--accent); animation:pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.4} }
+
+  #sound-toggle { position:absolute; top:16px; right:16px; z-index:60; width:36px; height:36px; border-radius:50%; border:1px solid var(--card-border); background:var(--card); display:flex; align-items:center; justify-content:center; font-size:16px; cursor:pointer; box-shadow:0 1px 6px rgba(74,50,40,0.05); transition:transform 0.15s; }
+  #sound-toggle:active { transform:scale(0.9); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="hud-box"><div class="hud-label">Score</div><div class="hud-score" id="hud-score">0</div><div class="hud-streak" id="hud-streak"></div></div>
+    <div class="hud-box" style="text-align:center"><div class="hud-label">Round</div><div class="hud-round" id="hud-round">1</div></div>
+    <div class="hud-box" style="text-align:right"><div class="hud-label">Lives</div><div class="hud-lives" id="hud-lives">❤️❤️❤️</div></div>
+  </div>
+  <div id="timer-container"><div id="timer-track"><div id="timer-fill" style="width:100%"></div></div></div>
+  <div id="prompt-area">
+    <div class="prompt-emotion" id="prompt-emotion">HAPPY</div>
+    <div class="prompt-main" id="prompt-main">Who's faking it?</div>
+    <div class="prompt-hint" id="prompt-hint">Watch closely...</div>
+  </div>
+  <div id="face-area"><div id="face-grid" class="grid-2x2"></div></div>
+  <div id="feedback"></div>
+
+  <div class="overlay" id="start-overlay">
+    <div class="ov-emoji-row">🎭 🔍 🕵️</div>
+    <div class="ov-title">Liar's Face</div>
+    <div class="ov-subtitle">Spot the faker</div>
+    <div class="ov-instructions">
+      They all look the same.<br>But <b>one is faking</b>.<br>
+      Watch for sweat, glitches, and slipping masks.<br><b>Tap the liar</b> before time runs out.
+    </div>
+    <button class="btn" id="start-btn">Let's play</button>
+  </div>
+
+  <div class="overlay hidden" id="go-overlay">
+    <div class="ov-title" style="font-size:34px">Game Over</div>
+    <div class="go-score" id="go-score">0</div>
+    <div class="go-label">liars caught</div>
+    <div class="go-stats">
+      <div class="go-stat"><div class="go-stat-val" id="go-accuracy">0%</div><div class="go-stat-label">Accuracy</div></div>
+      <div class="go-stat"><div class="go-stat-val" id="go-streak">0</div><div class="go-stat-label">Best Streak</div></div>
+      <div class="go-stat"><div class="go-stat-val" id="go-avg-time">0s</div><div class="go-stat-label">Avg Speed</div></div>
+    </div>
+    <div class="go-profile">
+      <div class="go-profile-label">Your Profile</div>
+      <div class="go-profile-title" id="go-profile-title">—</div>
+      <div class="go-profile-desc" id="go-profile-desc">—</div>
+    </div>
+    <div class="go-best" id="go-best">Best: 0</div>
+    <button class="btn" id="restart-btn">Try again</button>
+  </div>
+
+  <div id="sound-toggle">🔊</div>
+</div>
+
+<script>
+// ══════════ AUDIO ══════════
+let audioCtx=null, soundOn=true;
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}
+function playTone(f,dur,type='sine',vol=0.15,delay=0){if(!soundOn||!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,audioCtx.currentTime+delay);g.gain.linearRampToValueAtTime(vol,audioCtx.currentTime+delay+0.015);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+delay+dur);o.connect(g);g.connect(audioCtx.destination);o.start(audioCtx.currentTime+delay);o.stop(audioCtx.currentTime+delay+dur);}
+function playNoise(dur,vol=0.06,freq=800,q=0.5){if(!soundOn||!audioCtx)return;const sz=audioCtx.sampleRate*dur,buf=audioCtx.createBuffer(1,sz,audioCtx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<sz;i++)d[i]=Math.random()*2-1;const s=audioCtx.createBufferSource();s.buffer=buf;const g=audioCtx.createGain(),fl=audioCtx.createBiquadFilter();fl.type='bandpass';fl.frequency.value=freq;fl.Q.value=q;g.gain.setValueAtTime(vol,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);s.connect(fl);fl.connect(g);g.connect(audioCtx.destination);s.start();}
+
+const SFX={
+  correct(){playTone(880,0.08,'sine',0.12);playTone(1320,0.12,'sine',0.1,0.06);playTone(2640,0.15,'sine',0.04,0.1);playTone(3520,0.12,'sine',0.03,0.13);playTone(4400,0.1,'sine',0.02,0.16);playNoise(0.08,0.02,4000,2);},
+  wrong(){if(!soundOn||!audioCtx)return;const o1=audioCtx.createOscillator(),g1=audioCtx.createGain();o1.type='sine';o1.frequency.setValueAtTime(520,audioCtx.currentTime);o1.frequency.exponentialRampToValueAtTime(260,audioCtx.currentTime+0.4);g1.gain.setValueAtTime(0.1,audioCtx.currentTime);g1.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.4);o1.connect(g1);g1.connect(audioCtx.destination);o1.start();o1.stop(audioCtx.currentTime+0.4);const o2=audioCtx.createOscillator(),g2=audioCtx.createGain();o2.type='triangle';o2.frequency.setValueAtTime(520,audioCtx.currentTime+0.05);o2.frequency.exponentialRampToValueAtTime(200,audioCtx.currentTime+0.55);g2.gain.setValueAtTime(0.04,audioCtx.currentTime+0.05);g2.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.55);o2.connect(g2);g2.connect(audioCtx.destination);o2.start(audioCtx.currentTime+0.05);o2.stop(audioCtx.currentTime+0.55);playTone(260,0.3,'sine',0.04,0.3);},
+  timeout(){playTone(440,0.3,'sine',0.08);playTone(330,0.4,'sine',0.06,0.15);playTone(220,0.5,'sine',0.04,0.3);},
+  roundStart(){playTone(660,0.1,'sine',0.07);playTone(880,0.15,'sine',0.05,0.08);},
+  streak(n){const b=440+n*60;playTone(b,0.12,'sine',0.1);playTone(b*1.25,0.12,'sine',0.1,0.06);playTone(b*1.5,0.2,'sine',0.12,0.12);},
+  gameOver(){playTone(523,0.3,'sine',0.1);playTone(494,0.3,'sine',0.09,0.25);playTone(440,0.3,'sine',0.08,0.5);playTone(392,0.5,'sine',0.07,0.75);playTone(349,0.7,'sine',0.05,1.0);},
+  tickUrgent(){playTone(600,0.04,'square',0.03);}
+};
+
+document.getElementById('sound-toggle').addEventListener('click',()=>{initAudio();soundOn=!soundOn;document.getElementById('sound-toggle').textContent=soundOn?'🔊':'🔇';});
+
+// ══════════ EMOTIONS ══════════
+const EMOTIONS=[
+  {name:'HAPPY',emoji:'☺️',trueEmojis:['😈','🙄','😒','💀','🤢']},
+  {name:'SAD',emoji:'😢',trueEmojis:['😏','😂','🤑','😎','🥱']},
+  {name:'ANGRY',emoji:'😠',trueEmojis:['😇','🥰','😂','🤡','😴']},
+  {name:'SURPRISED',emoji:'😲',trueEmojis:['😑','🙄','😏','🥱','😶']},
+  {name:'CALM',emoji:'😌',trueEmojis:['😬','😱','🤯','😡','💀']},
+  {name:'IN LOVE',emoji:'🥰',trueEmojis:['🤮','😒','💀','🙄','😈']},
+  {name:'SLY',emoji:'😏',trueEmojis:['😨','😢','😰','🥺','😬']},
+  {name:'SCARED',emoji:'😨',trueEmojis:['😂','😏','🤑','😎','🥱']},
+];
+
+// ══════════ TELL SYSTEM ══════════
+const TELL_TYPES=['mask-slip','sweat','double'];
+const TELL_DESC={'mask-slip':'their mask slipped','sweat':'they were sweating','double':'their ghost double leaked out'};
+
+function buildLiarCard(card, tellType, emotion, diff) {
+  const d = Math.min(diff, 0.9);
+  const s = 1 - d; // subtle: 1=obvious, 0.1=hard
+  const speed = 2.8 + d * 2.2;
+
+  switch(tellType) {
+    case 'mask-slip': {
+      const trueEmoji = emotion.trueEmojis[Math.floor(Math.random()*emotion.trueEmojis.length)];
+      const trueFace = document.createElement('span');
+      trueFace.className = 'mask-true-face';
+      trueFace.textContent = trueEmoji;
+      card.appendChild(trueFace);
+      card.style.setProperty('--mask-drop', `${s*16+3}px`);
+      card.style.setProperty('--mask-rot', `${s*8+1}deg`);
+      card.style.setProperty('--mask-reveal', `${s*0.7+0.15}`);
+      return (emojiEl) => {
+        emojiEl.style.animation = `maskSlipEmoji ${speed}s ease-in-out infinite`;
+        trueFace.style.animation = `maskTrueFace ${speed}s ease-in-out infinite`;
+      };
+    }
+    case 'sweat': {
+      const count = d < 0.35 ? 3 : (d < 0.65 ? 2 : 1);
+      const positions = [{top:'6px',right:'8px'},{top:'12px',left:'8px'},{bottom:'18px',right:'14px'}];
+      const drops = [];
+      for(let i=0; i<count; i++){
+        const drop = document.createElement('span');
+        drop.className = 'sweat-drop';
+        drop.textContent = '💧';
+        Object.entries(positions[i]).forEach(([k,v])=>drop.style[k]=v);
+        card.appendChild(drop);
+        drops.push({el:drop, delay:i*0.7});
+      }
+      card.style.setProperty('--sweat-size', `${s*7+7}px`);
+      card.style.setProperty('--sweat-opacity', `${s*0.6+0.3}`);
+      card.style.setProperty('--sweat-scale', `${s*0.5+0.5}`);
+      card.style.setProperty('--sweat-travel', `${s*18+6}px`);
+      card.style.setProperty('--twitch-x', `${s*2+0.3}px`);
+      card.style.setProperty('--twitch-y', `${s*2+0.3}px`);
+      return (emojiEl) => {
+        emojiEl.style.animation = `sweatTwitch ${speed}s ease-in-out infinite`;
+        drops.forEach(({el,delay})=>{
+          el.style.animation = `sweatDrip ${speed*0.85}s ease-in-out infinite`;
+          el.style.animationDelay = `${delay}s`;
+        });
+      };
+    }
+    case 'double': {
+      const ghost = document.createElement('span');
+      ghost.className = 'double-ghost';
+      ghost.textContent = emotion.emoji;
+      card.insertBefore(ghost, card.firstChild);
+      card.style.setProperty('--ghost-blur', `${s*2+0.5}px`);
+      card.style.setProperty('--ghost-opacity', `${s*0.35+0.06}`);
+      card.style.setProperty('--ghost-x', `${s*7+2}px`);
+      card.style.setProperty('--ghost-y', `${s*5+1}px`);
+      card.style.setProperty('--main-drift-x', `${s*3+0.5}px`);
+      card.style.setProperty('--main-drift-y', `${s*2+0.3}px`);
+      return (emojiEl) => {
+        emojiEl.style.animation = `doubleDrift ${speed}s ease-in-out infinite`;
+        ghost.style.animation = `doubleGhost ${speed}s ease-in-out infinite`;
+      };
+    }
+  }
+}
+
+// ══════════ GAME STATE ══════════
+let score=0,round=0,streak=0,maxStreak=0,lives=3;
+let totalRounds=0,correctRounds=0,totalTime=0;
+let best=parseInt(localStorage.getItem('liarFaceV4')||'0');
+let gameActive=false,roundActive=false;
+let timerInterval=null,urgentInterval=null;
+let timeLeft=0,timeMax=0,liarIndex=-1,faceCount=4;
+let currentEmotion=null,currentTell=null,roundStartTime=0;
+const $=id=>document.getElementById(id);
+
+function getDifficulty(){return Math.min(round/25,0.9);}
+function getTimeForRound(){return Math.max(2.2,5.5-round*0.14);}
+function getFaceCount(){if(round<3)return 4;if(round<8)return Math.random()>0.4?4:6;return Math.random()>0.3?6:4;}
+function updateLives(){$('hud-lives').textContent='❤️'.repeat(lives)+'🤍'.repeat(3-lives);}
+
+// ══════════ ROUND ══════════
+function startRound(){
+  round++;totalRounds++;roundActive=true;
+  $('hud-round').textContent=round;
+  $('prompt-main').textContent="Who's faking it?";
+  $('prompt-hint').textContent='Watch closely...';
+
+  currentEmotion=EMOTIONS[Math.floor(Math.random()*EMOTIONS.length)];
+  $('prompt-emotion').textContent=currentEmotion.name;
+  currentTell=TELL_TYPES[Math.floor(Math.random()*TELL_TYPES.length)];
+
+  faceCount=getFaceCount();
+  const grid=$('face-grid');
+  grid.className=faceCount<=4?'grid-2x2':'grid-2x3';
+  grid.innerHTML='';
+
+  liarIndex=Math.floor(Math.random()*faceCount);
+  const diff=getDifficulty();
+
+  for(let i=0;i<faceCount;i++){
+    const card=document.createElement('div');
+    card.className='face-card';
+    card.innerHTML=`<span class="face-number">${i+1}</span><span class="face-emoji">${currentEmotion.emoji}</span><span class="liar-badge">LIAR</span>`;
+
+    let activateTell=null;
+    if(i===liarIndex){
+      activateTell=buildLiarCard(card,currentTell,currentEmotion,diff);
+    }
+
+    card.addEventListener('click',()=>handlePick(i,card));
+    grid.appendChild(card);
+
+    const emojiEl=card.querySelector('.face-emoji');
+    if(i===liarIndex){
+      setTimeout(()=>{if(roundActive&&activateTell)activateTell(emojiEl);},450);
+    } else {
+      emojiEl.style.animation=`honestIdle 3s ease-in-out infinite`;
+      emojiEl.style.animationDelay=`${Math.random()*-3}s`;
+    }
+  }
+
+  timeMax=getTimeForRound();timeLeft=timeMax;
+  const tf=$('timer-fill');
+  tf.style.width='100%';tf.style.transition='none';tf.classList.remove('urgent');
+  roundStartTime=Date.now();
+  SFX.roundStart();
+
+  clearInterval(timerInterval);clearInterval(urgentInterval);
+  let tickedUrgent=false;
+  timerInterval=setInterval(()=>{
+    timeLeft-=0.05;
+    const pct=Math.max(0,(timeLeft/timeMax)*100);
+    tf.style.transition='width 0.05s linear';
+    tf.style.width=pct+'%';
+    if(pct<30&&!tickedUrgent){tickedUrgent=true;tf.classList.add('urgent');urgentInterval=setInterval(()=>SFX.tickUrgent(),400);}
+    if(timeLeft<=0){clearInterval(timerInterval);clearInterval(urgentInterval);handleTimeout();}
+  },50);
+}
+
+function handlePick(index,card){
+  if(!roundActive)return;
+  roundActive=false;clearInterval(timerInterval);clearInterval(urgentInterval);
+  initAudio();
+  const elapsed=(Date.now()-roundStartTime)/1000;totalTime+=elapsed;
+  const cards=$('face-grid').querySelectorAll('.face-card');
+
+  if(index===liarIndex){
+    card.classList.add('correct');score++;streak++;
+    if(streak>maxStreak)maxStreak=streak;correctRounds++;
+    $('hud-score').textContent=score;
+    $('hud-score').classList.add('bump');setTimeout(()=>$('hud-score').classList.remove('bump'),120);
+    $('hud-streak').textContent=streak>=2?`🔥 ${streak} streak`:'';
+    if(streak>=3)SFX.streak(streak);else SFX.correct();
+    showFeedback(getCorrectText(),'var(--correct)');
+    if(navigator.vibrate)navigator.vibrate(20);
+  } else {
+    card.classList.add('wrong');cards[liarIndex].classList.add('reveal-liar');
+    streak=0;lives--;updateLives();$('hud-streak').textContent='';
+    SFX.wrong();showFeedback(getWrongText(),'var(--wrong)');
+    if(navigator.vibrate)navigator.vibrate([50,30,50]);
+    if(lives<=0){setTimeout(gameOver,1200);return;}
+  }
+  $('prompt-main').textContent=index===liarIndex?'Caught them!':'Wrong one...';
+  $('prompt-hint').textContent=`Tell: "${TELL_DESC[currentTell]}"`;
+  setTimeout(startRound,1500);
+}
+
+function handleTimeout(){
+  if(!roundActive)return;roundActive=false;clearInterval(urgentInterval);
+  streak=0;lives--;updateLives();
+  $('face-grid').querySelectorAll('.face-card')[liarIndex].classList.add('reveal-liar');
+  SFX.timeout();showFeedback('⏰ Too slow!','var(--gold)');
+  $('prompt-main').textContent="Time's up!";
+  $('prompt-hint').textContent=`It was: "${TELL_DESC[currentTell]}"`;
+  $('hud-streak').textContent='';
+  if(lives<=0){setTimeout(gameOver,1200);return;}
+  setTimeout(startRound,1500);
+}
+
+function showFeedback(t,c){const f=$('feedback');f.textContent=t;f.style.color=c;f.className='';f.offsetHeight;f.className='show';}
+function getCorrectText(){if(streak>=5)return`${streak}x Streak 🔥`;if(streak>=3)return'On fire 🔥';return['Caught! 🎭','Gotcha 🔍','Busted ✨','Exposed!','Nailed it 🎯','Sharp eye'][Math.floor(Math.random()*6)];}
+function getWrongText(){return['Fooled...','Wrong one 🫣','Deceived 🎭','They got you','Misread 👀'][Math.floor(Math.random()*5)];}
+
+// ══════════ GAME OVER ══════════
+function gameOver(){
+  gameActive=false;clearInterval(timerInterval);clearInterval(urgentInterval);SFX.gameOver();
+  const isNew=score>best;if(isNew){best=score;localStorage.setItem('liarFaceV4',best);}
+  $('go-score').textContent=score;
+  $('go-accuracy').textContent=totalRounds>0?Math.round((correctRounds/totalRounds)*100)+'%':'0%';
+  $('go-streak').textContent=maxStreak;
+  $('go-avg-time').textContent=totalRounds>0?(totalTime/totalRounds).toFixed(1)+'s':'—';
+  const acc=totalRounds>0?correctRounds/totalRounds:0,avg=totalRounds>0?totalTime/totalRounds:99;
+  const p=getProfile(acc,avg,maxStreak,score);
+  $('go-profile-title').textContent=p.title;$('go-profile-desc').textContent=p.desc;
+  const be=$('go-best');
+  if(isNew){be.className='go-best go-new-best';be.textContent='✨ New record!';}
+  else{be.className='go-best';be.textContent='Best: '+best;}
+  $('go-overlay').classList.remove('hidden');
+}
+
+function getProfile(a,t,ms,sc){
+  if(sc>=15&&a>0.8)return{title:'🧠 Human Lie Detector',desc:'Almost nothing gets past you.'};
+  if(t<2&&a>0.6)return{title:'⚡ Snap Reader',desc:'Lightning fast gut decisions.'};
+  if(ms>=6)return{title:'🔥 Streak Hunter',desc:'Terrifyingly accurate once locked in.'};
+  if(a>0.7)return{title:'🕵️ Keen Observer',desc:'Methodical. Careful. Effective.'};
+  if(a>0.5)return{title:'🎲 Gut Instinct',desc:'You trust the feeling. It mostly works.'};
+  if(sc>=5)return{title:'🌀 Overthinker',desc:'You see tells everywhere — even fake ones.'};
+  return{title:'😶 Easily Fooled',desc:'The liars have your number... for now.'};
+}
+
+// ══════════ START ══════════
+function startGame(){
+  initAudio();score=0;round=0;streak=0;maxStreak=0;lives=3;
+  totalRounds=0;correctRounds=0;totalTime=0;gameActive=true;
+  $('hud-score').textContent='0';$('hud-streak').textContent='';
+  $('hud-round').textContent='1';updateLives();
+  $('start-overlay').classList.add('hidden');$('go-overlay').classList.add('hidden');
+  startRound();
+}
+$('start-btn').addEventListener('click',startGame);
+$('restart-btn').addEventListener('click',startGame);
+</script>
+</body>
+</html>
